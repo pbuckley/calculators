@@ -1,0 +1,94 @@
+* { box-sizing: border-box }
+body { margin: 0; background: #f5f6f2; color: #182f29; font: 15px/1.45 system-ui,sans-serif; --line: #dfe4dd; --muted: #586962 }
+nav,main { width: min(1060px,92%); margin: auto }
+header { background: white; border-bottom: 1px solid var(--line) }
+nav,strong,.row,.input { display: flex; align-items: center; gap: 10px }
+nav { min-height: 72px; gap: 32px }
+strong { font-size: 21px; letter-spacing: -1px }
+small { margin-left: auto; color: var(--muted) }
+button,select,summary { cursor: pointer; color: inherit; font: 600 14px system-ui }
+select,button { border: 1px solid var(--line); background: white; padding: 8px 12px; border-radius: 9px }
+select:hover,button:hover { background: #edf6e8 }
+main { padding: 40px 0 64px }
+h1,h2,p { margin: 0 }
+h1 { font-size: clamp(34px,4vw,46px); letter-spacing: -.055em; line-height: 1.2 }
+h2 { font-size: 20px; letter-spacing: -.035em }
+p { color: var(--muted); margin-top: 12px }
+#intro { margin: 8px 0 28px; font-size: 16px }
+.layout,section { display: grid; align-items: start; gap: 20px; min-width: 0 }
+.layout { grid-template-columns: 1.08fr 1fr; gap: 24px }
+.card { padding: 26px 28px; background: white; border: 1px solid var(--line); border-radius: 20px; min-width: 0; box-shadow: 0 3px 5px #17382b04 }
+.row { justify-content: space-between }
+fieldset { margin: 24px 0 0; padding: 0; border: none; min-width: 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px }
+legend { width: 100%; border-top: 1px solid var(--line); padding: 22px 0 16px; font-size: 16px; font-weight: 650; letter-spacing: -.02em }
+legend span { font: 600 13px monospace; margin-right: 10px; color: #478067 }
+label { font-size: 14px; color: #44534d; display: flex; flex-direction: column; justify-content: end; gap: 6px }
+.input { border: 1px solid #cdd6cf; border-radius: 9px; padding: 10px 12px; color: var(--muted); background: #fafbf9 }
+.input:focus-within { outline: 2px solid #398467 }
+input { width: 100%; min-width: 0; border: none; background: none; color: #182f29; font: 550 16px system-ui; outline: none; padding: 0 }
+.input:has(:invalid) { border-color: #bb4937 }
+.goals { display: flex; gap: 4px; background: #eef2ed; padding: 4px; border-radius: 12px; margin: 20px 0 }
+.goals label { flex: 1; text-align: center; cursor: pointer; padding: 10px 0; font-weight: 600; border-radius: 9px }
+.goals input { position: absolute; width: 1px; opacity: 0 }
+.goals label:has(:checked) { background: #153c33; color: white }
+.goals label:has(:focus-visible) { outline: 3px solid #78ac59 }
+#listing { width: 100%; min-width: 0; padding: 12px 6px }
+@media (max-width: 430px) {
+  #listing { font-size: clamp(10px, 3.15vw, 13px); padding-inline: 2px }
+}
+#fields small { display: block; margin-top: 6px }
+.older { flex-direction: row; justify-content: start; align-items: center; margin-top: 10px; cursor: pointer }
+.older input { width: auto; accent-color: #153c33; outline: revert }
+.hero small { color: #c9dbd4 }
+.budget { display: grid; grid-template-columns: 1fr 40%; align-items: center; margin-bottom: 18px; font-weight: 600 }
+.budget-note { font-weight: 650; color: #c1f678 !important }
+.premium { background: #eff5ee; padding: 14px; border-radius: 12px; margin-bottom: 18px }
+.premium .row { flex-wrap: wrap; gap: 4px }
+.premium output { font-weight: 650; color: #185342; font-size: 14px }
+.premium input { display: block; accent-color: #1e644b; cursor: pointer; margin: 5px 0 0; height: 28px }
+.premium input:focus-visible { outline: 2px solid #398467; outline-offset: 2px }
+.five .difference { color: #185342; font-weight: 600; font-size: 15px }
+.comparison p { font-size: 13px; margin-top: 8px }
+table { border-collapse: collapse; width: 100%; table-layout: fixed; margin: 14px 0; font-size: 14px; font-variant-numeric: tabular-nums }
+th,td { padding: 9px 4px; text-align: right; border-bottom: 1px solid var(--line); overflow-wrap: anywhere }
+th:first-child { text-align: left; width: 36%; color: var(--muted); font-weight: 500 }
+th small { display: block; font-weight: 400 }
+td strong { display: block; font-size: 16px; letter-spacing: -.4px; color: #1e644b }
+@media(max-width: 460px) {
+  table { font-size: clamp(10px, 3.2vw, 12px) }
+  td strong { font-size: clamp(11px, 3.5vw, 14px) }
+  th,td { padding-inline: 2px }
+  .comparison { padding-inline: 12px }
+}
+a { color: #22624f }
+#error { color: #9f3425 }
+#error:empty { display: none }
+.hero { background: #153c33; color: white; border: none; padding: 28px 30px }
+.badge { font-size: 13px; background: #30564c; border-radius: 24px; padding: 5px 12px }
+.amount { font-size: clamp(38px,5vw,60px); font-weight: 600; letter-spacing: -.055em; overflow-wrap: anywhere }
+.gain { color: #c1f678 }
+.loss { color: #ffb99e }
+.meter { display: flex; gap: 3px; margin: 16px 0 7px }
+i { flex: 1; background: #396055; height: 31px; border-radius: 3px; position: relative }
+.filled { background: #c1f678 }
+.mark:after { content: ''; position: absolute; top: -5px; bottom: -5px; right: -3px; width: 3px; background: white; border-radius: 4px }
+.scale,.targets,.hero p { color: #c9dbd4; font-size: 13px }
+.targets { display: grid; grid-template-columns: 1fr 1fr; margin-top: 22px; border-top: 1px solid #406259; padding-top: 20px; gap: 12px; font-size: 14px }
+.targets b { display: block; color: white; font-size: 24px; letter-spacing: -.04em }
+.targets div + div { padding-left: 20px; border-left: 1px solid #406259 }
+.ledger h2 { margin-bottom: 18px }
+.ledger .row { margin-top: 12px; color: var(--muted) }
+.ledger b { color: #182f29; font-weight: 600; font-variant-numeric: tabular-nums }
+.ledger .row:last-of-type { border-top: 1px solid var(--line); padding-top: 14px; font-weight: 650; color: #182f29 }
+@media(max-width: 850px) {
+  .layout { grid-template-columns: 100% }
+  main { max-width: 560px; padding-top: 24px }
+  .card { padding: 20px }
+  nav { flex-wrap: wrap; gap: 10px; padding: 12px 0 }
+  select { margin-left: auto }
+  small { width: 100% }
+  fieldset { gap: 12px }
+  .hero h2 { font-size: 17px }
+  .badge { font-size: 12px; padding: 5px 8px }
+  .ledger .row { flex-wrap: wrap; gap: 4px }
+}
