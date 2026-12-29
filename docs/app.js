@@ -34,11 +34,12 @@ function load() {
     if (input.type === 'radio') input.checked = Number(input.value) === saved[input.name]
     else input.value = saved[input.name]
   }
-  setup?.(form)
+  let updateControls = setup?.(form)
   function update(reset = false) {
     const values = Object.fromEntries(Array.from(new FormData(form), ([key, value]) => [key, Number(value)]))
     const invalid = form.querySelector('input:invalid')
     const output = invalid ? { error: invalid.validationMessage } : render(values)
+    updateControls?.(output)
     document.querySelector('#error').textContent = output.error || ''
     results.innerHTML = output.html || `<div class="card">${output.error}</div>`
     if (!output.html) {
@@ -58,7 +59,7 @@ function load() {
       if (input.type === 'radio') input.checked = input.defaultChecked
       else input.value = input.defaultValue
     }
-    setup?.(form)
+    updateControls = setup?.(form)
     update(true)
   }
   update(!saved)

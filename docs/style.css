@@ -65,14 +65,31 @@ a { color: #22624f }
 #error:empty { display: none }
 .hero { background: #153c33; color: white; border: none; padding: 28px 30px }
 .badge { font-size: 13px; background: #30564c; border-radius: 24px; padding: 5px 12px }
-.amount { font-size: clamp(38px,5vw,60px); font-weight: 600; letter-spacing: -.055em; overflow-wrap: anywhere }
+.plans { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin: 22px 0 18px; font-size: 14px }
+.plans small { display: block; margin-top: 4px }
+.amount { font-size: clamp(24px,3.4vw,36px); font-weight: 600; letter-spacing: -.055em; overflow-wrap: anywhere; margin-bottom: 8px }
 .gain { color: #c1f678 }
 .loss { color: #ffb99e }
-.meter { display: flex; gap: 3px; margin: 16px 0 7px }
-i { flex: 1; background: #396055; height: 31px; border-radius: 3px; position: relative }
-.filled { background: #c1f678 }
-.mark:after { content: ''; position: absolute; top: -5px; bottom: -5px; right: -3px; width: 3px; background: white; border-radius: 4px }
-.scale,.targets,.hero p { color: #c9dbd4; font-size: 13px }
+.planner { margin-bottom: 18px; font-weight: 600 }
+.mobile-plans { display: none }
+#fields .plans small { color: #c9dbd4; font-weight: 400 }
+.meter { position: relative; margin: 6px 0 0 }
+.bars { position: absolute; inset: 10px 10px; display: flex }
+.bars i { flex: 1; background: #dce6df; border-inline: 1px solid white; border-radius: 3px }
+.bars .filled { background: #509d71 }
+.goal { color: #984707 }
+.even { color: #2655a0 }
+.bars span { position: absolute; width: 3px; height: 22px; transform: translateX(-50%); background: currentColor; border-radius: 2px }
+.bars .goal { top: -8px }
+.bars .even { bottom: -8px }
+.meter input { appearance: none; display: block; position: relative; height: 48px; margin: 0; cursor: grab; touch-action: pan-y }
+.meter input:focus-visible { outline: 2px solid #398467; border-radius: 6px }
+.meter input::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; background: #153c33; border: 3px solid white; box-shadow: 0 1px 5px #153c3366; border-radius: 50% }
+.meter input::-moz-range-thumb { width: 14px; height: 14px; background: #153c33; border: 3px solid white; box-shadow: 0 1px 5px #153c3366; border-radius: 50% }
+.scale { color: var(--muted); font-size: 12px; font-weight: 400 }
+#thresholds { font-size: 13px; margin-top: 5px; flex-wrap: wrap; gap: 4px }
+#thresholds span:before { content: ''; display: inline-block; width: 3px; height: 12px; background: currentColor; margin-right: 6px; vertical-align: -1px }
+.targets,.hero p { color: #c9dbd4; font-size: 13px }
 .targets { display: grid; grid-template-columns: 1fr 1fr; margin-top: 22px; border-top: 1px solid #406259; padding-top: 20px; gap: 12px; font-size: 14px }
 .targets b { display: block; color: white; font-size: 24px; letter-spacing: -.04em }
 .targets div + div { padding-left: 20px; border-left: 1px solid #406259 }
@@ -89,6 +106,9 @@ i { flex: 1; background: #396055; height: 31px; border-radius: 3px; position: re
   small { width: 100% }
   fieldset { gap: 12px }
   .hero h2 { font-size: 17px }
+  .mobile-plans:not(:empty) { display: block; margin-top: 14px; padding: 16px; border-radius: 12px }
+  .mobile-plans .plans { margin: 0; font-size: 13px }
+  .mobile-plans .amount { font-size: clamp(19px,5.6vw,26px) }
   .badge { font-size: 12px; padding: 5px 8px }
   .ledger .row { flex-wrap: wrap; gap: 4px }
 }

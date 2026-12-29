@@ -22,6 +22,17 @@ export const controls = `
   <label class="budget">Target monthly budget
     <span class="input">$<input type="number" name="budget" value="500" min="0" max="10000000" step="0.01" required></span>
   </label>
+  <div class="planner">
+    <div class="row"><label for="planned">Planned rental days</label><output for="planned"></output></div>
+    <div class="meter">
+      <div class="bars" aria-hidden="true">${'<i></i>'.repeat(30)}<span class="goal"></span><span class="even"></span></div>
+      <input type="range" id="planned" min="0" max="30" step="1" aria-describedby="thresholds">
+    </div>
+    <div class="row scale"><span>0 days</span><span>30 days</span></div>
+    <div class="row" id="thresholds"><span class="goal"></span><span class="even"></span></div>
+    <small id="trip-limit"></small>
+    <div class="mobile-plans hero" aria-live="polite"></div>
+  </div>
   <div class="premium">
     <div class="row"><label for="premium">Model Y L rental premium</label><output for="premium"></output></div>
     <input type="range" name="premium" id="premium" value="0" min="0" max="100" step="1">
@@ -93,6 +104,24 @@ export function setup(form) {
   price.oninput = modelYear.oninput = match
   match()
   older.onchange()
+  const { days, airport, mht, planned } = form.elements
+  planned.oninput = () => {
+    days.value = Math.max(+planned.value, +airport.value + +mht.value)
+  }
+  return ({ budgetDays, fullDays, plans, error }) => {
+    planned.value = days.value
+    const trips = +airport.value + +mht.value
+    form.querySelector('#trip-limit').textContent = trips ? `Minimum ${target(trips)} for airport trips. Targets use your average earnings per booked day.` : ''
+    form.querySelector('.mobile-plans').innerHTML = plans || ''
+    form.querySelector('.planner output').value = `${planned.value} / 30`
+    form.querySelectorAll('.bars i').forEach((bar, i) => bar.classList.toggle('filled', i < +planned.value))
+    for (const [name, label, count] of [['goal', 'Budget', budgetDays], ['even', 'Break-even', fullDays]]) {
+      const marker = form.querySelector(`.bars .${name}`)
+      marker.hidden = !!error || count > 30
+      if (!marker.hidden) marker.style.left = `${count / 30 * 100}%`
+      form.querySelector(`#thresholds .${name}`).textContent = `${label}: ${error ? '—' : target(count)}`
+    }
+  }
 }
 
 export const groups = {
@@ -150,6 +179,7 @@ export const groups = {
 
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 const money = n => usd.format(Math.abs(n) < 0.005 ? 0 : n)
+const target = n => n === Infinity ? 'Unreachable' : n > 30 ? 'Over 30 days' : `${n} ${n === 1 ? 'day' : 'days'}`
 const longRate = (rate, premium) => Math.round(Math.round(rate * 100) * (100 + premium) / 100) / 100
 const row = (label, value) => `<div class="row"><span>${label}</span><b>${money(value)}</b></div>`
 
@@ -200,9 +230,9 @@ export function render({ profitMode, budget = 500, premium = 0, price, down, apr
   const { totalRegistration, balance, cash, profit, outlay, resale } = selected.projection(years)
   const loanDays = needed(payment)
   const fullDays = needed(baseline)
-  const target = n => n === Infinity ? 'Unreachable' : n > 30 ? 'Over 30 days' : `${n} ${n === 1 ? 'day' : 'days'}`
   const monthly = netRent - baseline
   const budgetDays = needed(baseline - budget)
+  const targetMonthly = budgetDays <= 30 ? budgetDays * perDay - baseline : null
   const comparison = [listings[0], listings[2]].map(([year, model, , cost, list]) => {
     const car = currentModel === model ? selected : ownership(model, cost, year, list, Math.max(new Date().getFullYear(), year), 66, model === 'Y' ? 0 : 12)
     const rentals = car.needed(car.baseline - budget)
@@ -215,15 +245,27 @@ export function render({ profitMode, budget = 500, premium = 0, price, down, apr
   const headings = `<thead><tr><th scope="col">AWD</th>${comparison.map(car => `<th scope="col">Model ${car.model}<small>${car.modelYear}</small></th>`).join('')}</tr></thead>`
   const difference = comparison[0].five.profit - comparison[1].five.profit
   const tone = value => value < -0.005 ? 'loss' : 'gain'
-  return { html: `
+  const amount = value => value === null ? '—' : `${value >= 0.005 ? '+' : ''}${money(profitMode ? value : Math.abs(value))}`
+  const metric = value => profitMode ? 'Monthly cash flow' : value >= 0.005 ? 'Monthly surplus' : 'Monthly cost'
+  let note = 'Your current plan meets your budget.'
+  if (targetMonthly === null) note = 'This budget is out of reach in 30 days.'
+  else if (!budgetDays) note = 'No rentals needed to meet your budget.'
+  else if (days < budgetDays) note = `Rent ${target(budgetDays - days)} more to meet your budget.`
+  const plans = `
+      <div class="plans">
+        ${[['Current', days, monthly], ['Target', budgetDays, targetMonthly]].map(([label, count, value]) => `
+          <div><b>${label} plan</b><small>${metric(value)}</small>
+            <div class="amount ${profitMode ? tone(value) : 'gain'}">${amount(value)}</div>
+            <b>${target(count)}${value === null ? '' : ' rented'}</b>
+            <small>${value === null ? 'Outside this month' : `${target(30 - count)} ${profitMode ? 'unbooked' : 'for personal use'}`}</small>
+          </div>`).join('')}
+      </div>
+      <p class="budget-note">${note}</p>`
+  return { budgetDays, fullDays, plans, html: `
     <article class="hero card">
-      <div class="row"><h2>${profitMode ? 'Monthly cash flow' : monthly >= 0.005 ? 'Monthly surplus' : 'Your monthly cost'}</h2><span class="badge">${days} rental days</span></div>
-      <div class="amount ${profitMode ? tone(monthly) : 'gain'}">${monthly >= 0.005 ? '+' : ''}${money(profitMode ? monthly : Math.abs(monthly))}</div>
-      <small>First-year monthly average${included ? ` · ${included} months of FSD included` : ''}</small>
-      <p>${profitMode ? `Net rental income: ${money(netRent)} before ownership costs.` : `${money(baseline)} without Turo · ${money(netRent)} ${netRent < 0 ? 'net from rentals' : 'offset by rentals'}<br>${30 - days} days left for personal use before turnaround time.`}</p>
-      <p class="budget-note">${target(budgetDays)}${budgetDays === Infinity ? ' at this rate' : ' rented'} to stay within ${money(budget)}/mo.</p>
-      <div class="meter" aria-hidden="true">${Array.from({length: 30}, (_, i) => `<i class="${i < days ? 'filled' : ''} ${i + 1 === fullDays ? 'mark' : ''}"></i>`).join('')}</div>
-      <div class="row scale"><span>0 days</span><span>30 days</span></div>
+      <div class="row"><h2>Monthly plans</h2><span class="badge">${money(budget)} budget</span></div>
+      ${plans}
+      <p>First-year averages${included ? ` · ${included} months of FSD included` : ''}. ${profitMode ? `Current net rental income: ${money(netRent)} before ownership costs.` : `${money(baseline)} without Turo · ${money(netRent)} net from current rentals. Days left exclude turnaround time.`}</p>
       <div class="targets">
         <div>Cover loan payment<b>${target(loanDays)}</b></div>
         <div>Cover all monthly costs<b>${target(fullDays)}</b></div>
@@ -312,7 +354,7 @@ export function render({ profitMode, budget = 500, premium = 0, price, down, apr
     </article>
     <details class="card"><summary>How these estimates work</summary>
       <p>Rates, days, energy, MSRP, financing, insurance and resale are examples. Enter the host’s daily price before Turo’s share, excluding guest fees. The <a href="https://help.turo.com/en_us/earnings-plans-in-brief-us-hosts-ryy_U4gE9">Balanced plan</a> example applies the same share to airport delivery charges. Targets hold personal driving and the airport mix per booked day constant.</p>
-      <p>Each booked day adds ${money(perDay)} after Turo’s share and daily costs like charging, cleaning and wear. Break-even rounds up to whole days in a 30-day month. The white line marks the all-cost target when it falls within the month.</p>
+      <p>Each booked day adds ${money(perDay)} after Turo’s share and daily costs like charging, cleaning and wear. The budget marker shows the minimum whole days needed to meet your budget. Break-even covers all monthly costs. Markers outside the 30-day month are hidden.</p>
       <p>Monthly cash flow includes the loan until it ends. The projection holds rates, bookings and costs constant, then adds resale proceeds less any remaining debt. Enter sale proceeds after selling costs, before loan payoff. Resale already reflects depreciation.</p>
       <p>Return divides profit by the down payment, loan payments, payoff and operating expenses combined, after treating Turo fees as reduced revenue. It is not annualized. Figures exclude income taxes and are illustrative, not quotes.</p>
     </details>` }
