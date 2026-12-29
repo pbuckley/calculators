@@ -108,7 +108,8 @@ export function setup(form) {
   planned.oninput = () => {
     days.value = Math.max(+planned.value, +airport.value + +mht.value)
   }
-  return ({ budgetDays, fullDays, plans, error }) => {
+  return ({ budgetDays, fullDays, plans, cleaningSummary, error }) => {
+    form.querySelector('#cleaning-summary').innerHTML = cleaningSummary || ''
     planned.value = days.value
     const trips = +airport.value + +mht.value
     form.querySelector('#trip-limit').textContent = trips ? `Minimum ${target(trips)} for airport trips. Targets use your average earnings per booked day.` : ''
@@ -135,7 +136,13 @@ export const groups = {
     ['rate', 'Base daily rental rate', '$', 85],
     ['days', 'Days rented / month', 'days', 8, 30, 1],
     ['fee', 'Turo’s share', '%', 20, 100],
-    ['daily', 'Cost per rental day', '$', 10],
+    ['daily', 'Daily costs excl. cleaning', '$', 10],
+  ],
+  'Washing & detailing': [
+    ['tripDays', 'Days per rental', 'days', 4, 30, 1, 1],
+    ['detail', 'Interior detail / visit', '$', 99],
+    ['wash', 'Single wash', '$', 12],
+    ['membership', 'Wash pass / month', '$', 22],
   ],
   'Airport delivery from Salem': [
     ['airport', 'Logan trips / month', 'trips', 0, 30, 1],
@@ -177,13 +184,25 @@ export const groups = {
   ],
 }
 
+export const groupControls = {
+  'Washing & detailing': `<div class="cleaning">
+    <small>At least once a month, even with no rentals. A return counts toward that minimum. Remove any cleaning already in daily costs.</small>
+    ${[['detailEach', 'Interior detail', 'Monthly', 'Each return', 0], ['washEach', 'Exterior wash', 'Monthly', 'Each return', 1], ['usePass', 'Wash billing', 'Per wash', 'Monthly pass', 0]].map(([name, label, first, second, initial]) => `
+      <div class="cleaning-choice"><b>${label}</b><div class="goals" role="radiogroup" aria-label="${label}">
+        ${[first, second].map((text, i) => `<label><input type="radio" name="${name}" value="${i}" ${i === initial ? 'checked' : ''}>${text}</label>`).join('')}
+      </div></div>`).join('')}
+    <div id="cleaning-summary" aria-live="polite"></div>
+    <small>Local examples · Dec 2026. <a href="https://www.klemmsexpress.com/detailing/">Klemm’s Haverhill</a> Express Interior starts at $99. <a href="https://scrubadub.com/salem-car-wash/">ScrubaDub Salem</a> Superior touch-free with underwash: $12 or $22/month. <a href="https://scrubadub.com/faq/">Pass rules</a>: one personal vehicle, one wash/day at that site. Confirm Turo eligibility and pricing first.</small>
+  </div>`,
+}
+
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 const money = n => usd.format(Math.abs(n) < 0.005 ? 0 : n)
 const target = n => n === Infinity ? 'Unreachable' : n > 30 ? 'Over 30 days' : `${n} ${n === 1 ? 'day' : 'days'}`
 const longRate = (rate, premium) => Math.round(Math.round(rate * 100) * (100 + premium) / 100) / 100
 const row = (label, value) => `<div class="row"><span>${label}</span><b>${money(value)}</b></div>`
 
-export function render({ profitMode, budget = 500, premium = 0, price, down, apr, term, rate, days, fee, daily, airport, busHome, busBack, mht, mhtCost, delivery, miles, displaced, mpg, gas, electric, energy, fsd, included, insurance, other, modelYear, start, msrp, stateFee, local, upfront, years, sale, saleL, customSale }) {
+export function render({ profitMode, budget = 500, premium = 0, price, down, apr, term, rate, days, fee, daily, tripDays, detail, wash, membership, detailEach = 0, washEach = 1, usePass = 0, airport, busHome, busBack, mht, mhtCost, delivery, miles, displaced, mpg, gas, electric, energy, fsd, included, insurance, other, modelYear, start, msrp, stateFee, local, upfront, years, sale, saleL, customSale }) {
   if (down > price) return { error: 'Down payment cannot exceed the purchase price.' }
   if (airport + mht > days) return { error: 'Combined Logan and MHT trips cannot exceed rented days.' }
   if (modelYear > start + 1) return { error: 'Check the model and registration years.' }
@@ -192,16 +211,37 @@ export function render({ profitMode, budget = 500, premium = 0, price, down, apr
   const charging = miles * energy * electric / 10000
   const gasSaved = miles * displaced / 100 / mpg * gas
   const driving = profitMode ? 0 : charging - gasSaved
-  const fixed = insurance + other + fsd
+  // Keep the airport share used by the day targets, with at least one return per airport trip.
+  const returns = n => Math.max(Math.ceil(n / tripDays), days ? Math.ceil(n * (airport + mht) / days) : 0)
+  const trips = returns(days)
+  const washes = washEach ? Math.max(1, trips) : 1
+  const details = detailEach ? Math.max(1, trips) : 1
+  const washCost = usePass ? membership : wash * washes
+  const detailCost = detail * details
+  const minimum = detail + (usePass ? membership : wash)
+  const extraPerTrip = (detailEach ? detail : 0) + (washEach && !usePass ? wash : 0)
+  const extra = n => Math.max(0, returns(n) - 1) * extraPerTrip
+  const fixed = insurance + other + fsd + minimum
+  const savings = Math.round(wash * 100) * washes - Math.round(membership * 100)
+  const threshold = Math.floor(Math.round(membership * 100) / Math.round(wash * 100)) + 1
+  const cleaningSummary = `
+    <div class="row"><b>Cleaning / month</b><b>${money(washCost + detailCost)}</b></div>
+    <small>${trips} ${trips === 1 ? 'return' : 'returns'} · ${details} ${details === 1 ? 'detail' : 'details'} · ${washes} ${washes === 1 ? 'wash' : 'washes'}</small>
+    <small>${money(wash * washes)} individually vs. ${money(membership)} for the pass. ${savings === 0 ? 'Same price.' : `${savings > 0 ? 'The pass saves' : 'Single washes save'} ${money(Math.abs(savings) / 100)}/mo.`} ${threshold <= 30 ? `The pass costs less at ${threshold}+ washes/month.` : 'The pass won’t save money within 30 washes.'}</small>`
   const loganCost = airport * (15 + busHome + busBack)
   const airportCost = loganCost + mht * mhtCost
   const deliveryIncome = delivery * (airport + mht)
   function ownership(model, price, modelYear, msrp, start, stateFee, included) {
     const dailyRate = model === 'Y L' ? longRate(rate, premium) : rate
     const gross = dailyRate * days + deliveryIncome
-    const netRent = gross * (1 - fee / 100) - daily * days - airportCost
-    const perDay = days ? netRent / days : dailyRate * (1 - fee / 100) - daily
-    const needed = cost => cost <= 0 ? 0 : perDay <= 0 ? Infinity : Math.ceil(cost / perDay - 1e-9)
+    const perDay = dailyRate * (1 - fee / 100) - daily + (days ? (deliveryIncome * (1 - fee / 100) - airportCost) / days : 0)
+    const earnings = n => n * perDay - extra(n)
+    const netRent = earnings(days)
+    function needed(cost) {
+      // A new booking can cost more to clean than its first day earns.
+      for (let n = 0; n <= 30; n++) if (earnings(n) >= cost - 1e-9) return n
+      return perDay <= 0 ? Infinity : 31
+    }
     const deposit = Math.min(price, down)
     const payment = (price - deposit) / annuity(term)
     const registration = Array.from({length: Math.max(years, 5)}, (_, i) => {
@@ -219,10 +259,10 @@ export function render({ profitMode, budget = 500, premium = 0, price, down, apr
       const resale = duration !== 5 ? customSale : model === 'Y L' ? saleL : model === 'Y' ? sale : customSale
       const cash = (netRent - fixed - driving) * months + fsd * included - payment * paid - totalRegistration
       const profit = cash + resale - balance - deposit - upfront
-      const outlay = deposit + upfront + payment * paid + (fixed + daily * days + airportCost) * months - fsd * included + balance + totalRegistration
+      const outlay = deposit + upfront + payment * paid + (fixed + daily * days + airportCost + extra(days)) * months - fsd * included + balance + totalRegistration
       return { totalRegistration, balance, cash, profit, outlay, resale, purchase: deposit + upfront + payment * paid }
     }
-    return { price, modelYear, payment, registration, baseline, included, dailyRate, gross, netRent, perDay, needed, projection }
+    return { price, modelYear, payment, registration, baseline, included, dailyRate, gross, netRent, perDay, earnings, needed, projection }
   }
   const currentModel = listings.find(([year, , , cost]) => year === modelYear && cost === price)?.[1]
   const selected = ownership(currentModel, price, modelYear, msrp, start, stateFee, included)
@@ -232,12 +272,12 @@ export function render({ profitMode, budget = 500, premium = 0, price, down, apr
   const fullDays = needed(baseline)
   const monthly = netRent - baseline
   const budgetDays = needed(baseline - budget)
-  const targetMonthly = budgetDays <= 30 ? budgetDays * perDay - baseline : null
+  const targetMonthly = budgetDays <= 30 ? selected.earnings(budgetDays) - baseline : null
   const comparison = [listings[0], listings[2]].map(([year, model, , cost, list]) => {
     const car = currentModel === model ? selected : ownership(model, cost, year, list, Math.max(new Date().getFullYear(), year), 66, model === 'Y' ? 0 : 12)
     const rentals = car.needed(car.baseline - budget)
     const shortfall = car.baseline - car.netRent - budget
-    const requiredGross = car.baseline - budget + airportCost + daily * days - deliveryIncome * (1 - fee / 100)
+    const requiredGross = car.baseline - budget + airportCost + daily * days + extra(days) - deliveryIncome * (1 - fee / 100)
     const requiredRate = requiredGross <= 0 ? 0 : days && fee < 100 ? Math.ceil(requiredGross / (days * (1 - fee / 100)) * 100 - 1e-9) / 100 : Infinity
     return { ...car, model, rentals, shortfall, requiredRate, five: car.projection(5) }
   })
@@ -251,6 +291,7 @@ export function render({ profitMode, budget = 500, premium = 0, price, down, apr
   if (targetMonthly === null) note = 'This budget is out of reach in 30 days.'
   else if (!budgetDays) note = 'No rentals needed to meet your budget.'
   else if (days < budgetDays) note = `Rent ${target(budgetDays - days)} more to meet your budget.`
+  else if (-monthly > budget + 1e-9) note = 'This plan exceeds your budget. Fewer returns can reduce cleaning costs.'
   const plans = `
       <div class="plans">
         ${[['Current', days, monthly], ['Target', budgetDays, targetMonthly]].map(([label, count, value]) => `
@@ -261,7 +302,7 @@ export function render({ profitMode, budget = 500, premium = 0, price, down, apr
           </div>`).join('')}
       </div>
       <p class="budget-note">${note}</p>`
-  return { budgetDays, fullDays, plans, html: `
+  return { budgetDays, fullDays, plans, cleaningSummary, html: `
     <article class="hero card">
       <div class="row"><h2>Monthly plans</h2><span class="badge">${money(budget)} budget</span></div>
       ${plans}
@@ -305,7 +346,8 @@ export function render({ profitMode, budget = 500, premium = 0, price, down, apr
           ${compare('FSD', car => money(fsd * (60 - car.included)))}
           ${compare('Insurance & other', () => money((insurance + other) * 60))}
           ${profitMode ? '' : compare('Charging less gas', () => money(driving * 60))}
-          ${compare('Net rental offset', car => money(-car.netRent * 60))}
+          ${compare('Washes & detailing', () => money((washCost + detailCost) * 60))}
+          ${compare('Rentals before cleaning', car => money(-(car.netRent + extra(days)) * 60))}
           ${compare('Resale credit', car => money(-car.five.resale))}
           ${compare('Net cost', car => `<strong>${money(-car.five.profit)}</strong>`)}
           ${compare('Average / mo', car => money(-car.five.profit / 60))}
@@ -318,6 +360,8 @@ export function render({ profitMode, budget = 500, premium = 0, price, down, apr
       ${deliveryIncome ? row('Delivery revenue', deliveryIncome) : ''}
       ${row('Turo fees', -gross * fee / 100)}
       ${row('Rental day costs', -daily * days)}
+      ${row(`Interior detailing × ${details}`, -detailCost)}
+      ${row(usePass ? 'Monthly wash pass' : `Car washes × ${washes}`, -washCost)}
       ${airport ? row('Logan access & buses', -loganCost) : ''}
       ${mht ? row('MHT travel & parking', -mht * mhtCost) : ''}
       ${row('FSD (Supervised)', -fsd * (12 - included) / 12)}
@@ -354,7 +398,7 @@ export function render({ profitMode, budget = 500, premium = 0, price, down, apr
     </article>
     <details class="card"><summary>How these estimates work</summary>
       <p>Rates, days, energy, MSRP, financing, insurance and resale are examples. Enter the host’s daily price before Turo’s share, excluding guest fees. The <a href="https://help.turo.com/en_us/earnings-plans-in-brief-us-hosts-ryy_U4gE9">Balanced plan</a> example applies the same share to airport delivery charges. Targets hold personal driving and the airport mix per booked day constant.</p>
-      <p>Each booked day adds ${money(perDay)} after Turo’s share and daily costs like charging, cleaning and wear. The budget marker shows the minimum whole days needed to meet your budget. Break-even covers all monthly costs. Markers outside the 30-day month are hidden.</p>
+      <p>Each booked day adds ${money(perDay)} before cleaning. We round trips up from booked days divided by days per rental, counting at least the airport trips. The first wash and detail are monthly costs; extra visits reduce rental earnings. The budget and break-even markers show the first qualifying days in a 30-day month. Another return can push costs back up.</p>
       <p>Monthly cash flow includes the loan until it ends. The projection holds rates, bookings and costs constant, then adds resale proceeds less any remaining debt. Enter sale proceeds after selling costs, before loan payoff. Resale already reflects depreciation.</p>
       <p>Return divides profit by the down payment, loan payments, payoff and operating expenses combined, after treating Turo fees as reduced revenue. It is not annualized. Figures exclude income taxes and are illustrative, not quotes.</p>
     </details>` }

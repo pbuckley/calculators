@@ -14,7 +14,7 @@ form.onsubmit = event => event.preventDefault()
 function load() {
   const id = location.hash.slice(1)
   menu.value = Object.hasOwn(calculators, id) ? id : 'tesla'
-  const { title, intro, groups, render, controls = '', setup } = calculators[menu.value]
+  const { title, intro, groups, render, controls = '', groupControls = {}, setup } = calculators[menu.value]
   document.title = `${title} | Figurebook`
   document.querySelector('h1').textContent = title
   document.querySelector('#intro').textContent = intro
@@ -28,6 +28,7 @@ function load() {
         <label>${label}<span class="input">${unit === '$' ? '$' : ''}
           <input type="number" required name="${key}" value="${value}" min="${min}" max="${max}" step="${step}">
           ${unit === '$' ? '' : unit}</span></label>`).join('')}
+      ${groupControls[name] || ''}
     </fieldset>`).join('')
   for (const input of form.querySelectorAll('input')) {
     if (typeof saved?.[input.name] !== 'number') continue
